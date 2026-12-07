@@ -1,0 +1,70 @@
+openapi: 3.1.0
+info:
+  title: Reliable Checkout & Rewards API
+  version: 1.0.0
+servers:
+  - url: http://localhost:3000
+paths:
+  /health:
+    get:
+      responses: {'200': {description: Healthy}}
+  /products:
+    get:
+      responses: {'200': {description: Active product catalog}}
+  /carts:
+    post:
+      responses: {'201': {description: Created cart}}
+  /carts/{cartId}:
+    get:
+      parameters: [{in: path, name: cartId, required: true, schema: {type: string}}]
+      responses: {'200': {description: Cart with live prices}, '404': {description: Cart not found}}
+  /carts/{cartId}/items:
+    post:
+      parameters: [{in: path, name: cartId, required: true, schema: {type: string}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productId, quantity]
+              properties:
+                productId: {type: string}
+                quantity: {type: integer, minimum: 1}
+      responses: {'200': {description: Updated cart}, '400': {description: Invalid quantity}, '404': {description: Cart or product not found}}
+  /carts/{cartId}/items/{productId}:
+    put:
+      parameters:
+        - {in: path, name: cartId, required: true, schema: {type: string}}
+        - {in: path, name: productId, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [quantity], properties: {quantity: {type: integer, minimum: 1}}}
+      responses: {'200': {description: Updated cart}, '409': {description: Cart closed}}
+    delete:
+      parameters:
+        - {in: path, name: cartId, required: true, schema: {type: string}}
+        - {in: path, name: productId, required: true, schema: {type: string}}
+      responses: {'200': {description: Updated cart}}
+  /carts/{cartId}/checkout:
+    post:
+      parameters:
+        - {in: path, name: cartId, required: true, schema: {type: string}}
+        - {in: header, name: Idempotency-Key, required: true, schema: {type: string, minLength: 8, maxLength: 200}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {couponCode: {type: string}}}
+      responses: {'201': {description: Created order}, '409': {description: Inventory, coupon, cart or idempotency conflict}, '422': {description: Empty cart}}
+  /orders/{orderId}:
+    get:
+      parameters: [{in: path, name: orderId, required: true, schema: {type: string}}]
+      responses: {'200': {description: Immutable order snapshot}, '404': {description: Order not found}}
+  /admin/coupons/generate:
+    post:
+      responses: {'201': {description: Generated coupon}, '409': {description: Milestone not reached}}
+  /admin/report:
+    get:
+      responses: {'200': {description: Reconciled order and coupon summary}}
